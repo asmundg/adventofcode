@@ -18,6 +18,9 @@ dev = [
 
 [tool.pytest-watcher]
 now = true
+# watchdog 7 matches with PurePath.full_match against absolute paths, so the
+# default "*.py" matches nothing and ptw never reruns.
+patterns = ["**/*.py"]
 
 [tool.pytest.ini_options]
 python_files = ["day_*.py"]
