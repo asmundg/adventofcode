@@ -47,12 +47,11 @@ def parse(data: str) -> list[Callable[[str], str]]:
 
 def part1(ops: list[Callable[[str], str]]) -> int:
     nums: set[int] = set()
-    for n in range(3):
-        for steps in product(ops, repeat=n + 1):
-            num = "0"
-            for step in steps:
-                num = step(num)
-            nums.add(int(num))
+    for steps in product(ops, repeat=3):
+        num = "0"
+        for step in steps:
+            num = step(num)
+        nums.add(int(num))
 
     return sum(nums)
 
