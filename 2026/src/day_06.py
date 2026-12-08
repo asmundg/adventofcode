@@ -91,11 +91,11 @@ def part2(connections: dict[int, set[int]], target: int, validation: dict[int, t
 
             for last_shell, shell in zip(shells[:-1], shells[1:]):
                 for node in shell:
-                    from_last_shell = [n for n in connections[node] if n in last_shell][0]
+                    from_last_shell = next(n for n in connections[node] if n in last_shell)
                     coordinates[node] = cartesian.move(coordinates[from_last_shell], facing[from_last_shell])
                     facing[node] = facing[from_last_shell]
 
-            a_node, a_coord = list(validation.items())[0]
+            a_node, a_coord = next(iter(validation.items()))
             dy, dx = a_coord[0] - coordinates[a_node][0], a_coord[1] - coordinates[a_node][1]
             for v_node, v_coord in list(validation.items())[1:]:
                 if (coordinates[v_node][0] + dy, coordinates[v_node][1] + dx) != v_coord:
