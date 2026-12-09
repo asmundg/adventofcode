@@ -13,3 +13,19 @@ RIGHT_TURN = {DOWN: LEFT, LEFT: UP, UP: RIGHT, RIGHT: DOWN}
 
 def move(a: Coord, b: Coord) -> Coord:
     return (a[0] + b[0], a[1] + b[1])
+
+
+def neighbors(p: Coord, diagonal: bool = False) -> list[Coord]:
+    if diagonal:
+        return [
+            move(p, UP),
+            move(move(p, UP), RIGHT),
+            move(p, RIGHT),
+            move(move(p, RIGHT), DOWN),
+            move(p, DOWN),
+            move(move(p, DOWN), LEFT),
+            move(p, LEFT),
+            move(move(p, LEFT), UP),
+        ]
+    else:
+        return [move(p, d) for d in (UP, DOWN, LEFT, RIGHT)]
