@@ -1,4 +1,21 @@
-"""Day 08:"""
+"""Day 08: Word Pass
+
+Part1 can be trivially solved by just following the instructions. Part
+2 requires indexing into an extremely large string, which we obviously
+can't hold in memory.
+
+Since each extension step just extends the string though, we can work
+backwards from an index after a given number of rounds. The index
+transforms in a predictable way between iterations, so we can follow
+each index down the string until it arrives in the seed block, which
+gives us the character for that index.
+
+This can probably be optimized a whole lot by bisecting the transform
+stack instead of remapping the index for each extension round, since
+the index doesn't move unless it was in the newly added extension. But
+the current approach finishes in reasonable time, so Good Enough!
+
+"""
 
 import os
 from dataclasses import dataclass

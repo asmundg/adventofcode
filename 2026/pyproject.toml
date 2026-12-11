@@ -23,3 +23,6 @@ patterns = ["**/*.py"]
 [tool.pytest.ini_options]
 python_files = ["day_*.py"]
 testpaths = ["src"]
+
+[tool.pyright]
+useLibraryCodeForTypes = false
