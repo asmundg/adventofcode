@@ -18,10 +18,11 @@ looking, until we have filled all squares.
 
 import os
 from collections import deque
-from dataclasses import dataclass
 from textwrap import dedent
 
 from . import cartesian
+
+type Grid = dict[tuple[int, int], str]
 
 
 def read_data() -> str:
@@ -32,15 +33,8 @@ def read_data() -> str:
         return handle.read().strip()
 
 
-@dataclass(frozen=True)
-class Grid:
-    grid: dict[tuple[int, int], str]
-    max_y: int
-    max_x: int
-
-
 def parse(data: str) -> Grid:
-    grid: dict[tuple[int, int], str] = {}
+    grid: Grid = {}
 
     y, x = 0, 0
     for y, line in enumerate(data.strip().split("\n")):
@@ -56,7 +50,7 @@ def parse(data: str) -> Grid:
         grid[(y, -1)] = "#"
         grid[(y, max_x + 1)] = "#"
 
-    return Grid(grid, max_y, max_x)
+    return grid
 
 
 valid = {
@@ -70,7 +64,7 @@ valid = {
 
 
 def is_valid(node: tuple[int, int], grid: Grid) -> bool:
-    val = grid.grid.get(node, None)
+    val = grid.get(node, None)
     if val is None:
         return True
     if val == "#":
@@ -79,7 +73,7 @@ def is_valid(node: tuple[int, int], grid: Grid) -> bool:
     for t in (0, 1):
         for direction in valid[val][t]:
             neighbour = cartesian.move(node, direction)
-            if neighbour in grid.grid and grid.grid[neighbour] not in valid[val][t][direction]:
+            if neighbour in grid and grid[neighbour] not in valid[val][t][direction]:
                 return False
 
     return True
@@ -89,11 +83,11 @@ def should_add(node: tuple[int, int], val: str, grid: Grid) -> bool:
     conn_count = 0
     blocked_count = 0
     for direction in valid[val][0]:
-        if known := grid.grid.get(cartesian.move(node, direction), ""):
+        if known := grid.get(cartesian.move(node, direction), ""):
             if known in valid[val][0][direction]:
                 conn_count += 1
     for direction in valid[val][1]:
-        if known := grid.grid.get(cartesian.move(node, direction), ""):
+        if known := grid.get(cartesian.move(node, direction), ""):
             if known in valid[val][1][direction]:
                 blocked_count += 1
 
@@ -103,7 +97,7 @@ def should_add(node: tuple[int, int], val: str, grid: Grid) -> bool:
         return False
 
 
-def can_add(node: tuple[int, int], val: str, grid: dict[tuple[int, int], str]) -> bool:
+def can_add(node: tuple[int, int], val: str, grid: Grid) -> bool:
     invalid = 0
     for direction in valid[val][0]:
         if known := grid.get(cartesian.move(node, direction), ""):
@@ -117,24 +111,26 @@ def can_add(node: tuple[int, int], val: str, grid: dict[tuple[int, int], str]) -
     return not invalid
 
 
-def compress(grid: Grid, to_check: set[tuple[int, int]]):
+def compress(grid: Grid, to_check: set[tuple[int, int]]) -> Grid:
+    grid = grid.copy()
     while to_check:
         c = to_check.pop()
         for check in cartesian.neighbors(c):
-            if check in grid.grid:
+            if check in grid:
                 continue
 
             for cand in "|-F7LJ":
                 if should_add(check, cand, grid):
-                    grid.grid[check] = cand
+                    grid[check] = cand
                     to_check.add(check)
                     break
+    return grid
 
 
 def part1(grid: Grid) -> int:
-    compress(grid, set(grid.grid.keys()))
+    grid = compress(grid, set(grid.keys()))
     cost = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
-    return sum(cost.get(n, 0) * (1 + y + x * 1000) for (y, x), n in grid.grid.items())
+    return sum(cost.get(n, 0) * (1 + y + x * 1000) for (y, x), n in grid.items())
 
 
 def loop_length(grid: Grid, start: tuple[int, int]) -> tuple[bool, set[tuple[int, int]]]:
@@ -156,14 +152,14 @@ def loop_length(grid: Grid, start: tuple[int, int]) -> tuple[bool, set[tuple[int
         "J": {cartesian.RIGHT: cartesian.UP, cartesian.DOWN: cartesian.LEFT},
     }
 
-    if grid.grid.get(start, "#") == "#":
+    if grid.get(start, "#") == "#":
         return False, set()
 
-    direction = START_DIRECTIONS[grid.grid[start]]
+    direction = START_DIRECTIONS[grid[start]]
     current = start
     visited: set[tuple[int, int]] = set()
-    while current in grid.grid and grid.grid[current] in TURNS:
-        next_direction = TURNS[grid.grid[current]].get(direction)
+    while current in grid and grid[current] in TURNS:
+        next_direction = TURNS[grid[current]].get(direction)
         if next_direction is None:
             return False, visited
         else:
@@ -182,60 +178,64 @@ def part2(grid: Grid) -> int:
 
     goal = 0
     search: deque[tuple[tuple[int, int], set[str]]] = deque()
-    compress(grid, set(grid.grid.keys()))
-    for y in range(grid.max_y + 1):
-        for x in range(grid.max_x + 1):
-            if grid.grid.get((y, x), "") != "#":
+    grid = compress(grid, set(grid.keys()))
+
+    max_y = max(node[0] for node in grid.keys())
+    max_x = max(node[1] for node in grid.keys())
+    for y in range(max_y):
+        for x in range(max_x):
+            if grid.get((y, x), "") != "#":
                 goal += 1
-            if grid.grid.get((y, x), None) is None:
-                if any(n for n in cartesian.neighbors((y, x)) if n in grid.grid):
+            if grid.get((y, x), None) is None:
+                if any(n for n in cartesian.neighbors((y, x)) if n in grid):
                     search.append(((y, x), set(TILES)))
 
     while search:
         node, candidates = search.popleft()
+        if node in grid:
+            continue
+
         eliminated: set[str] = set()
         for candidate in candidates:
-            if not can_add(node, candidate, grid.grid):
+            if not can_add(node, candidate, grid):
                 eliminated.add(candidate)
-            else:
-                next_grid = Grid(grid.grid.copy(), grid.max_x, grid.max_y)
-                next_grid.grid[node] = candidate
-                compress(next_grid, {node})
+                continue
 
-                loop_checked = set()
-                valid: bool = True
-                for y in range(next_grid.max_y + 1):
-                    for x in range(next_grid.max_x + 1):
-                        if not is_valid((y, x), next_grid):
-                            valid = False
-                            break
-                        if (y, x) not in loop_checked:
-                            has_loop, nodes = loop_length(next_grid, (y, x))
-                            loop_checked.update(nodes)
-                            if has_loop and len(nodes) < goal:
-                                valid = False
-                                break
-                    if not valid:
+            next_grid = grid.copy()
+            next_grid[node] = candidate
+            next_grid = compress(next_grid, {node})
+
+            loop_checked = set()
+            valid: bool = True
+            for yx in next_grid.keys() - grid.keys():
+                if not is_valid(yx, next_grid):
+                    valid = False
+                    break
+                if yx not in loop_checked:
+                    has_loop, nodes = loop_length(next_grid, yx)
+                    loop_checked.update(nodes)
+                    if has_loop and len(nodes) < goal:
+                        valid = False
                         break
 
-                if not valid:
-                    eliminated.add(candidate)
+            if not valid:
+                eliminated.add(candidate)
 
         remaining_candidates = candidates - eliminated
-        if len(remaining_candidates) == 1:
-            grid.grid[node] = remaining_candidates.pop()
-            # Compress
-            compress(grid, {node})
+        assert remaining_candidates
 
-            # Add new candidate squares
+        if len(remaining_candidates) == 1:
+            grid[node] = remaining_candidates.pop()
+            grid = compress(grid, {node})
+
             for neigh in cartesian.neighbors(node):
-                if neigh not in grid.grid:
+                if neigh not in grid:
                     search.append((neigh, set(TILES)))
         else:
             search.append((node, remaining_candidates))
 
     cost = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
-    return sum(cost.get(n, 0) * (1 + y + x * 1000) for (y, x), n in grid.grid.items())
+    return sum(cost.get(n, 0) * (1 + y + x * 1000) for (y, x), n in grid.items())
 
 
 def test_part1() -> None:
